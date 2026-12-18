@@ -4,7 +4,7 @@
  * Keep null for resources that are not available yet. */
 const RESOURCE_LINKS = {
   thesis: 'static/pdfs/thesis_shuyi_wu.pdf',
-  code: null,
+  code: null, // Set a permanent URL here to skip the release check below.
   video: null,
   poster: 'static/pdfs/poster.pdf',
 };
@@ -13,7 +13,7 @@ const RESOURCE_LINKS = {
   'use strict';
   const resourceInfo = {
     thesis: ['Full thesis PDF', 'The final thesis manuscript has not been added to this local project page yet.'],
-    code: ['Code and model', 'The public implementation and model-download links have not been added yet.'],
+    code: ['Code availability', 'The source code for this thesis is not yet public. This button will open the GitHub repository once it is available.'],
     video: ['Project video', 'The project demonstration video has not been added yet.'],
     poster: ['Poster / slides', 'The presentation material has not been added yet.'],
   };
@@ -31,9 +31,29 @@ const RESOURCE_LINKS = {
       return;
     }
     link.setAttribute('aria-haspopup', 'dialog');
-    link.addEventListener('click', event => {
+    link.addEventListener('click', async event => {
       event.preventDefault();
-      const [title, description] = resourceInfo[key] || ['Resource pending', 'This resource has not been added yet.'];
+      let [title, description] = resourceInfo[key] || ['Resource pending', 'This resource has not been added yet.'];
+      // Check only on request, so the button works as soon as the repository is public.
+      if (key === 'code') {
+        if (link.hasAttribute('aria-busy')) return;
+        const repo = 'wsy51100/Semantic-PIN-SLAM';
+        link.setAttribute('aria-busy', 'true');
+        try {
+          const response = await fetch(`https://api.github.com/repos/${repo}`, {
+            method: 'HEAD', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(4000),
+          });
+          if (response.ok) {
+            window.location.assign(`https://github.com/${repo}`);
+            return;
+          }
+          if (response.status !== 404) throw new Error('GitHub unavailable');
+        } catch {
+          description = 'Could not check the repository on GitHub. Please try again later.';
+        } finally {
+          link.removeAttribute('aria-busy');
+        }
+      }
       document.querySelector('#resource-dialog-title').textContent = title;
       document.querySelector('#resource-dialog-description').textContent = description;
       resourceDialog.showModal();
